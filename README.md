@@ -43,13 +43,13 @@ Get your ETAPI token from Trilium → Options → ETAPI.
 
 Create the following notes in Trilium:
 
-| Note                              | Type              | Labels                                                            | Content                  |
-| --------------------------------- | ----------------- | ----------------------------------------------------------------- | ------------------------ |
-| `TodoTXT Widget`                  | JS frontend (JSX) | `#widget`, `#run=frontendStartup`, `#codeMime=text/x-trilium-jsx` | `src/todoWidget.jsx`     |
-| `todoTxtParser` (child of widget) | JS frontend       | `#codeMime=application/javascript;env=frontend`                   | `src/todoTxtParser.js`   |
-| `todoStore` (child of widget)     | JS frontend       | `#codeMime=application/javascript;env=frontend`                   | `src/todoStore.js`       |
-| `todo.txt`                        | Code (`text/plain`) | `#todotxtStore`                                                  | (empty, will hold tasks) |
-| `todo.txt (archive)`              | Code (`text/plain`) | `#todotxtArchive`                                                | (empty)                  |
+| Note                              | Type                | Labels                                                            | Content                  |
+| --------------------------------- | ------------------- | ----------------------------------------------------------------- | ------------------------ |
+| `TodoTXT Widget`                  | JS frontend (JSX)   | `#widget`, `#run=frontendStartup`, `#codeMime=text/x-trilium-jsx` | `src/todoWidget.jsx`     |
+| `todoTxtParser` (child of widget) | JS frontend         | `#codeMime=application/javascript;env=frontend`                   | `src/todoTxtParser.js`   |
+| `todoStore` (child of widget)     | JS frontend         | `#codeMime=application/javascript;env=frontend`                   | `src/todoStore.js`       |
+| `todo.txt`                        | Code (`text/plain`) | `#todotxtStore`                                                   | (empty, will hold tasks) |
+| `todo.txt (archive)`              | Code (`text/plain`) | `#todotxtArchive`                                                 | (empty)                  |
 
 The resulting note tree must look like this (bundle child notes as direct children of the widget):
 
