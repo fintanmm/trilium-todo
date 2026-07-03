@@ -1082,7 +1082,7 @@ module.exports = defineWidget({
                   }
                   onClick={() => toggleFilter("context", c)}
                 >
-                  @{c}
+                  <i class="bx bx-at" /> {c}
                 </button>
               ))}
               {allProjects.map((p) => (
@@ -1094,7 +1094,7 @@ module.exports = defineWidget({
                   }
                   onClick={() => toggleFilter("project", p)}
                 >
-                  +{p}
+                  <i class="bx bx-briefcase-alt-2" /> {p}
                 </button>
               ))}
               {prios.map((p) => (
@@ -1213,7 +1213,7 @@ module.exports = defineWidget({
                       class="todotxt-ctx"
                       onClick={() => toggleFilter("context", c)}
                     >
-                      @{c}
+                      <i class="bx bx-at" /> {c}
                     </span>
                   ))}
                   {task.projects.map((p) => (
@@ -1221,7 +1221,7 @@ module.exports = defineWidget({
                       class="todotxt-proj"
                       onClick={() => toggleFilter("project", p)}
                     >
-                      +{p}
+                      <i class="bx bx-briefcase-alt-2" /> {p}
                     </span>
                   ))}
                   {editingDueIdx === realIdx ? (
