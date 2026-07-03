@@ -375,8 +375,23 @@ const styles = `
 }
 .todotxt-kv.due {
   font-weight: 600;
+  font-family: monospace;
+}
+.todotxt-kv.due.overdue {
   color: #e74c3c;
-  background: rgba(231, 76, 60, 0.08);
+  background: rgba(231, 76, 60, 0.12);
+}
+.todotxt-kv.due.today {
+  color: #e67e22;
+  background: rgba(230, 126, 34, 0.12);
+}
+.todotxt-kv.due.tomorrow {
+  color: #f1c40f;
+  background: rgba(241, 196, 15, 0.1);
+}
+.todotxt-kv.due.future {
+  color: var(--muted-text-color);
+  background: var(--accented-background-color);
 }
 .todotxt-kv.due.today {
   color: #d35400;
@@ -1252,7 +1267,7 @@ module.exports = defineWidget({
                     </span>
                   ) : task.keyValues.due ? (
                     <span
-                      class={"todotxt-kv due" + (task.keyValues.due < dateOffset(0) ? " overdue" : task.keyValues.due === dateOffset(0) ? " today" : "")}
+                      class={"todotxt-kv due" + (task.keyValues.due < dateOffset(0) ? " overdue" : task.keyValues.due === dateOffset(0) ? " today" : task.keyValues.due === dateOffset(1) ? " tomorrow" : " future")}
                       onClick={() => setEditingDueIdx(realIdx)}
                       role="button"
                       tabIndex={0}
