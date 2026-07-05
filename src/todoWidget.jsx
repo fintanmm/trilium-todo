@@ -646,6 +646,7 @@ module.exports = defineWidget({
     const editingRef = useRef(editingIdx);
     const focusedIdxRef = useRef(focusedIdx);
     const autoRef = useRef(null);
+    const importInputRef = useRef(null);
 
     function getWordAtCursor(value, cursorPos) {
       if (!value || cursorPos == null) return null;
@@ -683,6 +684,37 @@ module.exports = defineWidget({
           input.focus();
         }
       }, 0);
+    }
+
+    function exportTodoTxt() {
+      const content = todoTxtParser.serialize(tasks);
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "todo.txt";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function handleImportFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const content = ev.target.result;
+          const parsed = todoTxtParser.parse(content);
+          saveTasks(parsed);
+        } catch (err) {
+          console.error("Import failed:", err);
+          alert("Failed to import todo.txt: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
     }
 
     useEffect(() => {
@@ -1107,12 +1139,31 @@ module.exports = defineWidget({
           <div class="todotxt-header">
             <strong>todo.txt</strong>
             <button
+              class="bx bx-download tn-low-profile"
+              onClick={exportTodoTxt}
+              aria-label="Export todo.txt"
+              title="Export"
+            ></button>
+            <button
+              class="bx bx-upload tn-low-profile"
+              onClick={() => importInputRef.current?.click()}
+              aria-label="Import todo.txt"
+              title="Import"
+            ></button>
+            <button
               class="bx bx-hide tn-low-profile"
               onClick={() => setVisible(false)}
               aria-label="Hide"
               title="Hide"
               style="margin-left: auto;"
             ></button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".txt"
+              style="display:none"
+              onInput={handleImportFile}
+            />
           </div>
 
           <div class="todotxt-add">
