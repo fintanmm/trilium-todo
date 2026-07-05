@@ -785,7 +785,10 @@ module.exports = defineWidget({
                   next[idx] = todoTxtParser.toggleComplete(next[idx]);
                   if (!wasCompleted && next[idx].keyValues.rec) {
                     const recurring = todoTxtParser.processRecurrence(next[idx]);
-                    if (recurring) next.push(recurring);
+                    if (recurring) {
+                      next.push(recurring);
+                      delete next[idx].keyValues.rec;
+                    }
                   }
                   return next;
                 });
@@ -1356,7 +1359,10 @@ module.exports = defineWidget({
                           next[idx] = todoTxtParser.toggleComplete(next[idx]);
                           if (!wasCompleted && next[idx].keyValues.rec) {
                             const recurring = todoTxtParser.processRecurrence(next[idx]);
-                            if (recurring) next.push(recurring);
+                            if (recurring) {
+                              next.push(recurring);
+                              delete next[idx].keyValues.rec;
+                            }
                           }
                           return next;
                         });
