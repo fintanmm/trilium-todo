@@ -467,14 +467,6 @@ const styles = `
   font-weight: 600;
   font-family: monospace;
 }
-.todotxt-kv.due.overdue {
-  color: #e74c3c;
-  background: rgba(231, 76, 60, 0.12);
-}
-.todotxt-kv.due.today {
-  color: #e67e22;
-  background: rgba(230, 126, 34, 0.12);
-}
 .todotxt-kv.due.tomorrow {
   color: #f1c40f;
   background: rgba(241, 196, 15, 0.1);
