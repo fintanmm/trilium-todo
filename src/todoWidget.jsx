@@ -500,6 +500,21 @@ const styles = `
   vertical-align: middle;
   margin-right: 2px;
 }
+.todotxt-ref-remove {
+  display: none;
+  margin-left: 3px;
+  cursor: pointer;
+  opacity: 0.4;
+  font-size: 0.85em;
+  line-height: 1;
+  vertical-align: middle;
+}
+.todotxt-ref:hover .todotxt-ref-remove {
+  display: inline-block;
+}
+.todotxt-ref-remove:hover {
+  opacity: 1;
+}
 
 /* ── Delete button ── */
 .todotxt-del {
@@ -1091,10 +1106,21 @@ module.exports = defineWidget({
       });
     }
 
+    function removeRef(task, noteId) {
+      const idx = findRealIdx(task);
+      if (idx === -1) return;
+      saveTasks((prev) => {
+        const next = [...prev];
+        const updated = { ...next[idx], refs: next[idx].refs.filter((r) => r !== noteId) };
+        next[idx] = updated;
+        return next;
+      });
+    }
+
     async function addRefClick(task) {
       const input = await api.showPromptDialog({
-        message: "Link a note by ID or search:",
-        prompt: "",
+        title: "Link Note",
+        message: "Search by note title, or paste a note ID:",
         okLabel: "Link",
         cancelLabel: "Cancel",
       });
@@ -1113,14 +1139,44 @@ module.exports = defineWidget({
       }
       const results = await api.searchForNotes(q);
       if (results.length === 0) {
-        api.showMessage("No notes found");
+        api.showMessage(`No notes found matching "${q}"`);
         return;
       }
-      const note = results[0];
-      commitRef(task, note.noteId);
-      setNoteTitles((prev) => ({ ...prev, [note.noteId]: note.title }));
-      if (results.length > 1) {
-        api.showMessage(`Linked "${note.title}" (${results.length - 1} other match${results.length > 2 ? "es" : ""} found) — refine your search to link a different note`);
+      if (results.length === 1) {
+        const note = results[0];
+        commitRef(task, note.noteId);
+        setNoteTitles((prev) => ({ ...prev, [note.noteId]: note.title }));
+        return;
+      }
+      const choices = results.slice(0, 20).map((n, i) =>
+        `${i + 1}. ${n.title} (${n.noteId})`
+      ).join("\n");
+      const choice = await api.showPromptDialog({
+        title: "Multiple Notes Found",
+        message: `Enter the number or ID of the note to link:\n\n${choices}`,
+        okLabel: "Link",
+        cancelLabel: "Cancel",
+      });
+      if (!choice) return;
+      const parsed = parseInt(choice.trim(), 10);
+      if (parsed >= 1 && parsed <= Math.min(results.length, 20)) {
+        const note = results[parsed - 1];
+        commitRef(task, note.noteId);
+        setNoteTitles((prev) => ({ ...prev, [note.noteId]: note.title }));
+        return;
+      }
+      const trimmed = choice.trim();
+      if (/^[a-zA-Z0-9]{5,20}$/.test(trimmed)) {
+        try {
+          const note = await api.getNote(trimmed);
+          commitRef(task, note.noteId);
+          setNoteTitles((prev) => ({ ...prev, [note.noteId]: note.title }));
+          return;
+        } catch {
+          api.showMessage(`Note "${trimmed}" not found`);
+        }
+      } else {
+        api.showMessage(`"${trimmed}" is not a valid choice`);
       }
     }
 
@@ -1738,13 +1794,13 @@ module.exports = defineWidget({
                     return (
                       <span
                         class="todotxt-kv todotxt-ref"
-                        onClick={() => openRefNote(noteId)}
                         role="button"
                         tabIndex={0}
                         onKeyDown={(e) => { if (e.key === "Enter") openRefNote(noteId); }}
                         title={title ? `${title} (${noteId})` : noteId}
                       >
-                        <i class="bx bx-link" />{title ? (title.length > 30 ? title.slice(0, 27) + "…" : title) : noteId}
+                        <i class="bx bx-link" /><span onClick={() => openRefNote(noteId)}>{title ? (title.length > 30 ? title.slice(0, 27) + "…" : title) : noteId}</span>
+                        <span class="todotxt-ref-remove" onClick={(e) => { e.stopPropagation(); removeRef(task, noteId); }}>✕</span>
                       </span>
                     );
                   })}
