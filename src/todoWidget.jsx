@@ -1420,6 +1420,7 @@ module.exports = defineWidget({
                   <i class="bx bx-briefcase-alt-2" /> {p}
                 </button>
               ))}
+              <div style="width:100%"></div>
               {prios.map((p) => (
                 <button
                   class={
@@ -1432,6 +1433,7 @@ module.exports = defineWidget({
                   {p}
                 </button>
               ))}
+              <div style="width:100%"></div>
               {hasDueTasks && (
                 <>
                   <span style="width:1px;background:var(--main-border-color);margin:2px 4px" />
