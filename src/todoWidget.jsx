@@ -36,6 +36,7 @@ const styles = `
 
 /* ── Add task input ── */
 .todotxt-add {
+  position: relative;
   margin-bottom: 6px;
 }
 .todotxt-add input {
@@ -57,6 +58,38 @@ const styles = `
 .todotxt-add input::placeholder {
   color: var(--muted-text-color);
   opacity: 0.5;
+}
+.todotxt-autocomplete {
+  position: absolute;
+  z-index: 100;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--menu-background-color, var(--main-background-color));
+  border: 1px solid var(--main-border-color);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  max-height: 170px;
+  overflow-y: auto;
+  margin-top: 2px;
+}
+.todotxt-autocomplete-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 0.82em;
+  color: var(--main-text-color);
+  transition: background 0.1s;
+}
+.todotxt-autocomplete-item:hover,
+.todotxt-autocomplete-item.selected {
+  background: var(--active-item-background-color, rgba(67,133,245,0.12));
+}
+.todotxt-autocomplete-item .bx {
+  font-size: 1em;
+  color: var(--muted-text-color);
 }
 
 /* ── Search input ── */
@@ -602,12 +635,56 @@ module.exports = defineWidget({
     const [viewArchived, setViewArchived] = useState(false);
     const [archivedTasks, setArchivedTasks] = useState([]);
     const [focusedIdx, setFocusedIdx] = useState(null);
+    const [inputValue, setInputValue] = useState("");
+    const [autocomplete, setAutocomplete] = useState({
+      active: false, trigger: null, query: "", idx: 0, wordStart: 0, wordEnd: 0,
+    });
 
     const tasksRef = useRef(tasks);
     const filterRef = useRef(filter);
     const searchRefState = useRef(searchQuery);
     const editingRef = useRef(editingIdx);
     const focusedIdxRef = useRef(focusedIdx);
+    const autoRef = useRef(null);
+
+    function getWordAtCursor(value, cursorPos) {
+      if (!value || cursorPos == null) return null;
+      let start = cursorPos;
+      while (start > 0 && value[start - 1] !== " ") start--;
+      const word = value.slice(start, cursorPos);
+      return { word, start, end: cursorPos };
+    }
+
+    function getAutocompleteItems(trigger, query) {
+      const source = trigger === "@"
+        ? todoTxtParser.uniqueContexts(tasks)
+        : trigger === "+"
+          ? todoTxtParser.uniqueProjects(tasks)
+          : [];
+      if (!query) return source;
+      const q = query.toLowerCase();
+      return source.filter((s) => s.toLowerCase().includes(q));
+    }
+
+    function selectAutocomplete(item) {
+      const { trigger, wordStart, wordEnd } = autocomplete;
+      const before = inputValue.slice(0, wordStart);
+      const after = inputValue.slice(wordEnd);
+      const newValue = `${before}${trigger}${item} ${after}`;
+      setInputValue(newValue);
+      setAutocomplete({
+        active: false, trigger: null, query: "", idx: 0, wordStart: 0, wordEnd: 0,
+      });
+      setTimeout(() => {
+        const input = addInputRef.current;
+        if (input) {
+          const pos = wordStart + trigger.length + item.length + 1;
+          input.setSelectionRange(pos, pos);
+          input.focus();
+        }
+      }, 0);
+    }
+
     useEffect(() => {
       tasksRef.current = tasks;
     }, [tasks]);
@@ -1040,14 +1117,98 @@ module.exports = defineWidget({
               ref={addInputRef}
               type="text"
               placeholder="+ Add task…"
-               onKeyDown={(e) => {
-                if (e.key === "Enter" && e.target.value.trim()) {
-                  const text = e.target.value;
-                  e.target.value = "";
+              value={inputValue}
+              onInput={(e) => {
+                const val = e.target.value;
+                setInputValue(val);
+                const cursor = e.target.selectionStart;
+                const wordInfo = getWordAtCursor(val, cursor);
+                if (wordInfo && (wordInfo.word.startsWith("@") || wordInfo.word.startsWith("+"))) {
+                  const trigger = wordInfo.word[0];
+                  const query = wordInfo.word.slice(1);
+                  const items = getAutocompleteItems(trigger, query);
+                  setAutocomplete({
+                    active: items.length > 0,
+                    trigger,
+                    query,
+                    idx: 0,
+                    wordStart: wordInfo.start,
+                    wordEnd: wordInfo.end,
+                  });
+                } else {
+                  setAutocomplete((prev) =>
+                    prev.active ? { ...prev, active: false } : prev,
+                  );
+                }
+              }}
+              onKeyDown={(e) => {
+                if (autocomplete.active) {
+                  const items = getAutocompleteItems(autocomplete.trigger, autocomplete.query);
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setAutocomplete((prev) => ({
+                      ...prev,
+                      idx: Math.min(prev.idx + 1, items.length - 1),
+                    }));
+                    return;
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setAutocomplete((prev) => ({
+                      ...prev,
+                      idx: Math.max(prev.idx - 1, 0),
+                    }));
+                    return;
+                  }
+                  if (e.key === "Enter" || e.key === "Tab") {
+                    e.preventDefault();
+                    if (items.length > 0) {
+                      selectAutocomplete(items[autocomplete.idx]);
+                    }
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setAutocomplete({
+                      active: false, trigger: null, query: "", idx: 0, wordStart: 0, wordEnd: 0,
+                    });
+                    return;
+                  }
+                }
+                if (e.key === "Enter" && inputValue.trim()) {
+                  const text = inputValue.trim();
+                  setInputValue("");
                   saveTasks((prev) => todoTxtParser.addTask(prev, text));
                 }
               }}
+              onBlur={() => {
+                setTimeout(() => {
+                  setAutocomplete((prev) =>
+                    prev.active ? { ...prev, active: false } : prev,
+                  );
+                }, 150);
+              }}
             />
+            {autocomplete.active && (() => {
+              const items = getAutocompleteItems(autocomplete.trigger, autocomplete.query);
+              if (items.length === 0) return null;
+              return (
+                <div class="todotxt-autocomplete" ref={autoRef}>
+                  {items.map((item, i) => (
+                    <div
+                      class={`todotxt-autocomplete-item${i === autocomplete.idx ? " selected" : ""}`}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        selectAutocomplete(item);
+                      }}
+                    >
+                      <span class={autocomplete.trigger === "@" ? "bx bx-at" : "bx bx-briefcase-alt-2"}></span>
+                      {item}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
 
           <div class="todotxt-search">
