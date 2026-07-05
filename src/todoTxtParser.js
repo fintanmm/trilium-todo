@@ -21,7 +21,7 @@ module.exports = {
   },
 
   toggleComplete(task) {
-    const next = { ...task, keyValues: { ...task.keyValues } };
+    const next = { ...task, keyValues: { ...task.keyValues }, refs: [...task.refs] };
     if (next.completed) {
       next.completed = false;
       next.completionDate = null;
@@ -94,6 +94,7 @@ module.exports = {
       description: task.description,
       contexts: [...task.contexts],
       projects: [...task.projects],
+      refs: [...task.refs],
       keyValues: { ...task.keyValues },
     };
 
@@ -166,6 +167,7 @@ function parseLine(line) {
     description: '',
     contexts: [],
     projects: [],
+    refs: [],
     keyValues: {}
   };
 
@@ -211,7 +213,11 @@ function parseLine(line) {
     if (colons === 1) {
       const [k, v] = t.split(':');
       if (k && v) {
-        task.keyValues[k] = v;
+        if (k === "ref") {
+          task.refs.push(v);
+        } else {
+          task.keyValues[k] = v;
+        }
         return false;
       }
     }
@@ -238,6 +244,7 @@ function serializeTask(task) {
 
   for (const ctx of task.contexts) parts.push(`@${ctx}`);
   for (const proj of task.projects) parts.push(`+${proj}`);
+  for (const r of task.refs) parts.push(`ref:${r}`);
   for (const [k, v] of Object.entries(task.keyValues)) parts.push(`${k}:${v}`);
 
   return parts.join(' ');

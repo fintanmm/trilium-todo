@@ -484,6 +484,22 @@ const styles = `
   background: rgba(192, 57, 43, 0.12);
   box-shadow: 0 0 0 1px rgba(192, 57, 43, 0.15);
 }
+.todotxt-ref {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  font-family: inherit;
+}
+.todotxt-ref:hover {
+  text-decoration: underline solid;
+  color: var(--main-text-color);
+  background: var(--hover-item-background-color);
+}
+.todotxt-ref .bx {
+  font-size: 1.1em;
+  vertical-align: middle;
+  margin-right: 2px;
+}
 
 /* ── Delete button ── */
 .todotxt-del {
@@ -689,6 +705,7 @@ module.exports = defineWidget({
     const [autocomplete, setAutocomplete] = useState({
       active: false, trigger: null, query: "", idx: 0, wordStart: 0, wordEnd: 0,
     });
+    const [noteTitles, setNoteTitles] = useState({});
 
     const tasksRef = useRef(tasks);
     const filterRef = useRef(filter);
@@ -1055,6 +1072,88 @@ module.exports = defineWidget({
       document.addEventListener("mousedown", handleClick);
       return () => document.removeEventListener("mousedown", handleClick);
     }, [editingPrioIdx]);
+
+    function openRefNote(noteId) {
+      api.openTabWithNote(noteId, true);
+    }
+
+    function commitRef(task, noteId) {
+      const idx = findRealIdx(task);
+      if (idx === -1) return;
+      saveTasks((prev) => {
+        const next = [...prev];
+        const updated = { ...next[idx], refs: [...next[idx].refs] };
+        if (!updated.refs.includes(noteId)) {
+          updated.refs.push(noteId);
+        }
+        next[idx] = updated;
+        return next;
+      });
+    }
+
+    async function addRefClick(task) {
+      const input = await api.showPromptDialog({
+        message: "Link a note by ID or search:",
+        prompt: "",
+        okLabel: "Link",
+        cancelLabel: "Cancel",
+      });
+      if (!input) return;
+      const q = input.trim();
+      if (!q) return;
+      if (/^[a-zA-Z0-9]{5,20}$/.test(q)) {
+        try {
+          const note = await api.getNote(q);
+          commitRef(task, note.noteId);
+          setNoteTitles((prev) => ({ ...prev, [note.noteId]: note.title }));
+          return;
+        } catch {
+          // fall through to search
+        }
+      }
+      const results = await api.searchForNotes(q);
+      if (results.length === 0) {
+        api.showMessage("No notes found");
+        return;
+      }
+      const note = results[0];
+      commitRef(task, note.noteId);
+      setNoteTitles((prev) => ({ ...prev, [note.noteId]: note.title }));
+      if (results.length > 1) {
+        api.showMessage(`Linked "${note.title}" (${results.length - 1} other match${results.length > 2 ? "es" : ""} found) — refine your search to link a different note`);
+      }
+    }
+
+    useEffect(() => {
+      const ids = new Set();
+      for (const t of tasks) {
+        for (const r of t.refs) {
+          if (!noteTitles[r]) ids.add(r);
+        }
+      }
+      if (ids.size === 0) return;
+      let cancelled = false;
+      Promise.all(
+        [...ids].map(async (id) => {
+          try {
+            const note = await api.getNote(id);
+            return [id, note.title];
+          } catch {
+            return null;
+          }
+        }),
+      ).then((results) => {
+        if (cancelled) return;
+        const updates = {};
+        for (const r of results) {
+          if (r) updates[r[0]] = r[1];
+        }
+        if (Object.keys(updates).length > 0) {
+          setNoteTitles((prev) => ({ ...prev, ...updates }));
+        }
+      });
+      return () => { cancelled = true; };
+    }, [tasks]);
 
     function archiveTask(idx) {
       const task = tasksRef.current[idx];
@@ -1634,6 +1733,33 @@ module.exports = defineWidget({
                         {k}:{v}
                       </span>
                     ))}
+                  {task.refs.map((noteId) => {
+                    const title = noteTitles[noteId];
+                    return (
+                      <span
+                        class="todotxt-kv todotxt-ref"
+                        onClick={() => openRefNote(noteId)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => { if (e.key === "Enter") openRefNote(noteId); }}
+                        title={title ? `${title} (${noteId})` : noteId}
+                      >
+                        <i class="bx bx-link" />{title ? (title.length > 30 ? title.slice(0, 27) + "…" : title) : noteId}
+                      </span>
+                    );
+                  })}
+                  {!task.completed && (
+                    <span
+                      class="todotxt-kv"
+                      onClick={() => addRefClick(task)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === "Enter") addRefClick(task); }}
+                      style="cursor:pointer;opacity:0.3;font-size:0.75em"
+                    >
+                      +ref
+                    </span>
+                  )}
                   {task.creationDate && (
                     <span class="todotxt-date">{task.creationDate}</span>
                   )}
