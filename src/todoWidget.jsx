@@ -304,12 +304,69 @@ const styles = `
   border-radius: 10px;
   letter-spacing: 0.3px;
   line-height: 1.5;
+  cursor: pointer;
 }
 .todotxt-prio[data-prio="A"] { background: rgba(192, 57, 43, 0.15); color: #c0392b; }
 .todotxt-prio[data-prio="B"] { background: rgba(211, 84, 0, 0.15); color: #d35400; }
 .todotxt-prio[data-prio="C"] { background: rgba(243, 156, 18, 0.18); color: #b7950b; }
 .todotxt-prio[data-prio="D"] { background: rgba(127, 140, 141, 0.15); color: #7f8c8d; }
 .todotxt-prio[data-prio="E"] { background: rgba(149, 165, 166, 0.15); color: #95a5a6; }
+
+/* ── Priority popover ── */
+.todotxt-prio-popover {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--menu-background-color, var(--main-background-color));
+  border: 1px solid var(--main-border-color);
+  border-radius: 8px;
+  padding: 2px 4px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+.todotxt-prio-opt {
+  font-weight: 700;
+  font-size: 0.62em;
+  min-width: 22px;
+  text-align: center;
+  padding: 1px 4px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--muted-text-color);
+  cursor: pointer;
+  line-height: 1.6;
+  transition: all 0.1s;
+}
+.todotxt-prio-opt:hover {
+  border-color: var(--main-border-color);
+  color: var(--main-text-color);
+}
+.todotxt-prio-opt[data-prio="A"]:hover,
+.todotxt-prio-opt.active[data-prio="A"] { background: rgba(192,57,43,0.15); color: #c0392b; }
+.todotxt-prio-opt[data-prio="B"]:hover,
+.todotxt-prio-opt.active[data-prio="B"] { background: rgba(211,84,0,0.15); color: #d35400; }
+.todotxt-prio-opt[data-prio="C"]:hover,
+.todotxt-prio-opt.active[data-prio="C"] { background: rgba(243,156,18,0.18); color: #b7950b; }
+.todotxt-prio-opt[data-prio="D"]:hover,
+.todotxt-prio-opt.active[data-prio="D"] { background: rgba(127,140,141,0.15); color: #7f8c8d; }
+.todotxt-prio-opt[data-prio="E"]:hover,
+.todotxt-prio-opt.active[data-prio="E"] { background: rgba(149,165,166,0.15); color: #95a5a6; }
+.todotxt-prio-opt-clear {
+  font-size: 0.7em;
+  padding: 1px 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted-text-color);
+  cursor: pointer;
+  line-height: 1.6;
+  opacity: 0.4;
+  transition: all 0.1s;
+}
+.todotxt-prio-opt-clear:hover {
+  opacity: 1;
+  color: #c0392b;
+}
 
 /* ── Task description ── */
 .todotxt-desc {
@@ -632,6 +689,7 @@ module.exports = defineWidget({
     const [loadError, setLoadError] = useState(null);
     const [editingIdx, setEditingIdx] = useState(null);
     const [editingDueIdx, setEditingDueIdx] = useState(null);
+    const [editingPrioIdx, setEditingPrioIdx] = useState(null);
     const [viewArchived, setViewArchived] = useState(false);
     const [archivedTasks, setArchivedTasks] = useState([]);
     const [focusedIdx, setFocusedIdx] = useState(null);
@@ -647,6 +705,7 @@ module.exports = defineWidget({
     const focusedIdxRef = useRef(focusedIdx);
     const autoRef = useRef(null);
     const importInputRef = useRef(null);
+    const prioPopoverRef = useRef(null);
 
     function getWordAtCursor(value, cursorPos) {
       if (!value || cursorPos == null) return null;
@@ -777,7 +836,9 @@ module.exports = defineWidget({
           !e.target.closest(".todotxt-search") &&
           !e.target.closest(".todotxt-edit-input")
         ) {
-          if (searchRefState.current) {
+          if (editingPrioIdx !== null) {
+            setEditingPrioIdx(null);
+          } else if (searchRefState.current) {
             setSearchQuery("");
             searchRef.current?.focus();
           } else if (filterRef.current.length) setFilter([]);
@@ -834,6 +895,15 @@ module.exports = defineWidget({
             if (task) {
               e.preventDefault();
               setEditingIdx(tasksRef.current.indexOf(task));
+            }
+            return;
+          }
+
+          if (e.key === "p" && focusedIdxRef.current !== null) {
+            const task = displayed[focusedIdxRef.current];
+            if (task) {
+              e.preventDefault();
+              setEditingPrioIdx(tasksRef.current.indexOf(task));
             }
             return;
           }
@@ -970,6 +1040,29 @@ module.exports = defineWidget({
         return next;
       });
     }
+
+    function commitPriority(task, newPrio) {
+      const idx = findRealIdx(task);
+      if (idx === -1) return;
+      setEditingPrioIdx(null);
+      if (newPrio === task.priority) return;
+      saveTasks((prev) => {
+        const next = [...prev];
+        next[idx] = { ...next[idx], priority: newPrio };
+        return next;
+      });
+    }
+
+    useEffect(() => {
+      if (editingPrioIdx === null) return;
+      function handleClick(e) {
+        if (prioPopoverRef.current && !prioPopoverRef.current.contains(e.target)) {
+          setEditingPrioIdx(null);
+        }
+      }
+      document.addEventListener("mousedown", handleClick);
+      return () => document.removeEventListener("mousedown", handleClick);
+    }, [editingPrioIdx]);
 
     function archiveTask(idx) {
       const task = tasksRef.current[idx];
@@ -1420,11 +1513,38 @@ module.exports = defineWidget({
                       }}
                     />
                   </label>
-                  {task.priority && !task.completed && (
-                    <span class="todotxt-prio" data-prio={task.priority}>
+                  {editingPrioIdx === realIdx ? (
+                    <span class="todotxt-prio-popover" ref={prioPopoverRef}>
+                      {["A","B","C","D","E"].map((p) => (
+                        <button
+                          class={"todotxt-prio-opt" + (p === task.priority ? " active" : "")}
+                          data-prio={p}
+                          onMouseDown={(e) => { e.preventDefault(); commitPriority(task, p); }}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitPriority(task, p); } }}
+                        >{p}</button>
+                      ))}
+                      <span style="width:1px;height:16px;background:var(--main-border-color);margin:0 2px"></span>
+                      <button
+                        class="todotxt-prio-opt-clear"
+                        onMouseDown={(e) => { e.preventDefault(); commitPriority(task, null); }}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitPriority(task, null); } }}
+                        title="Remove priority"
+                      >✕</button>
+                    </span>
+                  ) : task.priority && !task.completed ? (
+                    <span class="todotxt-prio" data-prio={task.priority}
+                          onClick={() => setEditingPrioIdx(realIdx)} role="button" tabIndex={0}
+                          onKeyDown={(e) => { if (e.key === "Enter") setEditingPrioIdx(realIdx); }}>
                       {task.priority}
                     </span>
-                  )}
+                  ) : !task.completed ? (
+                    <span class="todotxt-kv" onClick={() => setEditingPrioIdx(realIdx)}
+                          role="button" tabIndex={0}
+                          style="cursor:pointer;opacity:0.3;font-size:0.75em"
+                          onKeyDown={(e) => { if (e.key === "Enter") setEditingPrioIdx(realIdx); }}>
+                      +prio
+                    </span>
+                  ) : null}
 
                   {isEditing ? (
                     <input
