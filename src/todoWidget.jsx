@@ -296,11 +296,11 @@ const styles = `
 /* ── Priority badge ── */
 .todotxt-prio {
   font-weight: 700;
-  font-size: 0.62em;
+  font-size: 0.7em;
   flex-shrink: 0;
-  min-width: 24px;
+  min-width: 26px;
   text-align: center;
-  padding: 2px 6px;
+  padding: 3px 8px;
   border-radius: 10px;
   letter-spacing: 0.3px;
   line-height: 1.5;
@@ -320,15 +320,15 @@ const styles = `
   background: var(--menu-background-color, var(--main-background-color));
   border: 1px solid var(--main-border-color);
   border-radius: 8px;
-  padding: 2px 4px;
+  padding: 3px 6px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.12);
 }
 .todotxt-prio-opt {
   font-weight: 700;
-  font-size: 0.62em;
-  min-width: 22px;
+  font-size: 0.68em;
+  min-width: 24px;
   text-align: center;
-  padding: 1px 4px;
+  padding: 2px 6px;
   border-radius: 6px;
   border: 1px solid transparent;
   background: none;
