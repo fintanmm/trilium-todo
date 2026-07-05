@@ -1136,7 +1136,12 @@ module.exports = defineWidget({
                       }
                       onClick={() => toggleFilter("due", range)}
                     >
-                      {range === "next-week" ? "Next 7 days" : range.charAt(0).toUpperCase() + range.slice(1)}
+                      <i class={{
+                        today: "bx bx-calendar-check",
+                        tomorrow: "bx bx-calendar-plus",
+                        "next-week": "bx bx-calendar-week",
+                        overdue: "bx bx-calendar-exclamation"
+                      }[range]} /> {range === "next-week" ? "Next 7 days" : range.charAt(0).toUpperCase() + range.slice(1)}
                     </button>
                   ))}
                 </>
