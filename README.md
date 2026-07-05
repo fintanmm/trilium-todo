@@ -29,6 +29,7 @@ A [Trilium Notes](https://github.com/TriliumNext/Trilium) widget plugin that imp
 - **Clear-all filter** — A ✕ button appears in the filter bar when any filter or search is active, clearing everything at once.
 - **Task counter** — Shows incomplete / total tasks, plus filtered count when a filter is active.
 - **Archive** — Completed tasks can be archived to a separate note for a clean working list, with unarchive and permanent delete options.
+- **Add from notes** — A small "Add to Todo" bar appears at the bottom of any text note; click it to quickly create a todo item pre-filled with the note title and a `ref:` back to the source note.
 - **Persistent storage** — Tasks are stored in standard text notes inside Trilium (active and archive).
 - **Focus indicator** — The keyboard-focused task gets a highlighted border for visual feedback.
 - **Dark/light theme** — Automatically adapts to Trilium's theme via CSS variables.
@@ -57,9 +58,10 @@ Create the following notes in Trilium:
 
 | Note                              | Type                | Labels                                                            | Content                  |
 | --------------------------------- | ------------------- | ----------------------------------------------------------------- | ------------------------ |
-| `TodoTXT Widget`                  | JS frontend (JSX)   | `#widget`, `#run=frontendStartup`, `#codeMime=text/x-trilium-jsx` | `src/todoWidget.jsx`     |
+| `todoTXT Widget`                  | JS frontend (JSX)   | `#widget`, `#run=frontendStartup`, `#codeMime=text/x-trilium-jsx` | `src/todoWidget.jsx`     |
 | `todoTxtParser` (child of widget) | JS frontend         | `#codeMime=application/javascript;env=frontend`                   | `src/todoTxtParser.js`   |
 | `todoStore` (child of widget)     | JS frontend         | `#codeMime=application/javascript;env=frontend`                   | `src/todoStore.js`       |
+| `todoLauncher` (child of widget)  | JS frontend (JSX)   | `#widget`, `#run=frontendStartup`, `#codeMime=text/x-trilium-jsx` | `src/todoLauncher.jsx`   |
 | `todo.txt`                        | Code (`text/plain`) | `#todotxtStore`                                                   | (empty, will hold tasks) |
 | `todo.txt (archive)`              | Code (`text/plain`) | `#todotxtArchive`                                                 | (empty)                  |
 
@@ -69,7 +71,8 @@ The resulting note tree must look like this (bundle child notes as direct childr
 Trilium todo.txt (text folder)
 └── TodoTXT Widget (code JSX, #widget, #run=frontendStartup, #codeMime=text/x-trilium-jsx)
     ├── todoTxtParser (code JS, #codeMime=application/javascript;env=frontend)
-    └── todoStore (code JS, #codeMime=application/javascript;env=frontend)
+    ├── todoStore (code JS, #codeMime=application/javascript;env=frontend)
+    └── todoLauncher (code JSX, #widget, #run=frontendStartup, #codeMime=text/x-trilium-jsx)
 
 todo.txt (code, text/plain, #todotxtStore — anywhere in the tree)
 todo.txt (archive) (code, text/plain, #todotxtArchive — anywhere in the tree)
@@ -86,6 +89,7 @@ After creating the notes, reload Trilium.
 - **Due dates**: click a `due:date` tag to open a date picker, or click `+due` to add one. Clearing the input removes the date. Due dates are color-coded: red (overdue), orange (today), yellow (tomorrow), muted (future 2+ days).
 - **Priority**: click the `(A)`–`(E)` badge on any task to open a popover with all priority options plus a ✕ to clear. Tasks without a priority show a `+prio` click target.
 - **Note linking**: click `+ref` on any task to link a Trilium note. A dialog prompts for a note title or ID; matching notes are resolved and their titles displayed as clickable tags. Hover a linked note tag to reveal an ✕ remove button. Click the title text to open the note in a new tab. When multiple notes match, a choice dialog lists them by number. Multiple refs per task are supported.
+- **Add from notes**: open any text note and look for the "☑ Add to Todo" bar at the bottom. Click it, optionally edit the task text (pre-filled with the note title), then confirm. The task is added with a `ref:` back to the source note automatically.
 - **Archive**: click the archive button (📥) on a completed task, or use **Archive all** in the footer. Click **Archived** in the footer to view, unarchive, or permanently delete archived tasks.
 - **Keyboard shortcuts** (focus mode — widget must be focused, not typing in an input):
   - `j` / `ArrowDown`, `k` / `ArrowUp` — move focus between tasks
@@ -112,6 +116,7 @@ After creating the notes, reload Trilium.
 ├── package.json                     # Build scripts (npm run build)
 └── src/
     ├── todoWidget.jsx               # Preact widget (main entry)
+    ├── todoLauncher.jsx             # Preact launcher widget (add from notes)
     ├── todoTxtParser.js             # todo.txt parse/serialize module
     └── todoStore.js                 # Note storage module
 ```

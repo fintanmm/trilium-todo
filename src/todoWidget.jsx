@@ -1,5 +1,5 @@
 const preact = require("trilium:preact");
-const { defineWidget, useState, useEffect, useRef } = preact;
+const { defineWidget, useState, useEffect, useRef, useTriliumEvent } = preact;
 
 const styles = `
 .todotxt-widget {
@@ -501,16 +501,15 @@ const styles = `
   margin-right: 2px;
 }
 .todotxt-ref-remove {
-  display: none;
+  display: inline-block;
   margin-left: 3px;
   cursor: pointer;
-  opacity: 0.4;
-  font-size: 0.85em;
-  line-height: 1;
+  opacity: 0.3;
+  font-size: 1em;
   vertical-align: middle;
 }
 .todotxt-ref:hover .todotxt-ref-remove {
-  display: inline-block;
+  opacity: 0.85;
 }
 .todotxt-ref-remove:hover {
   opacity: 1;
@@ -1211,6 +1210,19 @@ module.exports = defineWidget({
       return () => { cancelled = true; };
     }, [tasks]);
 
+    useTriliumEvent("addToTodo", ({ text, noteId, noteTitle }) => {
+      if (!text?.trim()) return;
+      const parsed = todoTxtParser.parse(text.trim());
+      if (!parsed.length) return;
+      saveTasks((prev) => {
+        const refs = noteId ? [noteId] : [];
+        return [...prev, { ...parsed[0], completed: false, refs }];
+      });
+      if (noteId && noteTitle) {
+        setNoteTitles((prev) => ({ ...prev, [noteId]: noteTitle }));
+      }
+    });
+
     function archiveTask(idx) {
       const task = tasksRef.current[idx];
       if (!task || !task.completed) return;
@@ -1800,7 +1812,7 @@ module.exports = defineWidget({
                         title={title ? `${title} (${noteId})` : noteId}
                       >
                         <i class="bx bx-link" /><span onClick={() => openRefNote(noteId)}>{title ? (title.length > 30 ? title.slice(0, 27) + "…" : title) : noteId}</span>
-                        <span class="todotxt-ref-remove" onClick={(e) => { e.stopPropagation(); removeRef(task, noteId); }}>✕</span>
+                        <span class="todotxt-ref-remove" onClick={(e) => { e.stopPropagation(); removeRef(task, noteId); }}><i class="bx bx-x-circle" /></span>
                       </span>
                     );
                   })}

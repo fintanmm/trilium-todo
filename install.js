@@ -128,10 +128,10 @@ async function run() {
   console.log("── Trilium todo.txt Installer ──\n");
 
   // Resolve Root → Trilium → Trilium todo.txt
-  console.log("[1/4] Resolving parent note…");
+  console.log("[1/5] Resolving parent note…");
   const parent = await resolveFolderChain(["Trilium", "Trilium todo.txt"]);
 
-  console.log("\n[2/4] Installing bundle notes…");
+  console.log("\n[2/5] Installing bundle notes and launcher…");
 
   // Step A: Create/update the widget note under the parent folder.
   // Bundle child notes (todoTxtParser, todoStore) must be DIRECT children
@@ -216,8 +216,33 @@ async function run() {
     }
   }
 
+  // Step C: Create/update the launcher widget under the widget note.
+  const launcherTitle = "todoLauncher";
+  const launcherExisting = await findChildByTitle(widgetNote.noteId, launcherTitle);
+  if (launcherExisting) {
+    console.log(`  ~ "${launcherTitle}" (${launcherExisting.noteId}) — updating`);
+    await api("PUT", `notes/${launcherExisting.noteId}/content`, {
+      content: readSource("todoLauncher.jsx"),
+    });
+  } else {
+    console.log(`  + "${launcherTitle}" — creating`);
+    const r = await api("POST", "notes", {
+      parentNoteId: widgetNote.noteId,
+      title: launcherTitle,
+      type: "code",
+      mime: "text/x-trilium-jsx",
+      content: readSource("todoLauncher.jsx"),
+      attributes: [
+        { type: "label", name: "widget" },
+        { type: "label", name: "run", value: "frontendStartup" },
+        { type: "label", name: "codeMime", value: "text/x-trilium-jsx" },
+      ],
+    });
+    console.log(`    → ${r.note.noteId}`);
+  }
+
   // Check for backing todo.txt note
-  console.log("\n[3/4] Checking backing note (#todotxtStore)…");
+  console.log("\n[3/5] Checking backing note (#todotxtStore)…");
   let search = await api("GET", "notes?search=%23todotxtStore");
   let storeNote = search.results && search.results[0];
   if (!storeNote) {
@@ -236,7 +261,7 @@ async function run() {
   }
 
   // Check for archive backing note
-  console.log("\n[4/4] Checking archive note (#todotxtArchive)…");
+  console.log("\n[4/5] Checking archive note (#todotxtArchive)…");
   search = await api("GET", "notes?search=%23todotxtArchive");
   storeNote = search.results && search.results[0];
   if (!storeNote) {
