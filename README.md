@@ -17,6 +17,7 @@ A [Trilium Notes](https://github.com/TriliumNext/Trilium) widget plugin that imp
 - **Multi-filter** — Combine context, project, priority, due-date range, and text search simultaneously.
 - **Priority filter pills** — Clickable A–E pills for priority filtering (only priorities present in your tasks appear).
 - **Inline priority editor** — Click a task's priority badge (A–E) or `+prio` to open a popover for setting or removing priority.
+- **Note linking** — Click `+ref` on any task, then paste a note ID or search by title. The linked note appears as a clickable tag with its title; clicking opens it in a new tab.
 - **Recurring tasks** — Add `rec:1d` / `2w` / `1m` / `1y` to a task; completing it creates a new copy with an incremented due date.
 - **Color-coded due dates** — Overdue (red), due today (orange), due tomorrow (yellow), future (muted).
 - **Autocomplete** — Type `@` or `+` in the add input to get live suggestions of existing contexts and projects.
@@ -84,6 +85,7 @@ After creating the notes, reload Trilium.
 - **Double-click** a task to edit its text inline (Enter to save, Escape to cancel).
 - **Due dates**: click a `due:date` tag to open a date picker, or click `+due` to add one. Clearing the input removes the date. Due dates are color-coded: red (overdue), orange (today), yellow (tomorrow), muted (future 2+ days).
 - **Priority**: click the `(A)`–`(E)` badge on any task to open a popover with all priority options plus a ✕ to clear. Tasks without a priority show a `+prio` click target.
+- **Note linking**: click `+ref` on any task to link a Trilium note. A dialog prompts for a note ID or a search query; matching notes are resolved and their titles displayed as clickable tags. Click a linked note tag to open it in a new tab. Multiple refs per task are supported.
 - **Archive**: click the archive button (📥) on a completed task, or use **Archive all** in the footer. Click **Archived** in the footer to view, unarchive, or permanently delete archived tasks.
 - **Keyboard shortcuts** (focus mode — widget must be focused, not typing in an input):
   - `j` / `ArrowDown`, `k` / `ArrowUp` — move focus between tasks
