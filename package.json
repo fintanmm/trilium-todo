@@ -1,6 +1,6 @@
 {
   "name": "trilium-todo",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "private": true,
   "description": "Trilium todo.txt Plugin",
   "scripts": {
