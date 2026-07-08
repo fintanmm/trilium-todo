@@ -644,6 +644,14 @@ const styles = `
   color: var(--muted-text-color);
   font-weight: 500;
 }
+.todotxt-day-header {
+  font-weight: 700;
+  font-size: 0.8em;
+  padding: 10px 4px 4px;
+  color: var(--muted-text-color);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
 .todotxt-footer-link:hover {
   background: var(--accented-background-color);
   color: var(--main-text-color);
@@ -654,6 +662,17 @@ function dateOffset(days) {
   const d = new Date();
   d.setDate(d.getDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+function formatDayHeader(dateStr) {
+  const today = dateOffset(0);
+  const tomorrow = dateOffset(1);
+  if (dateStr === today) return "Today";
+  if (dateStr === tomorrow) return "Tomorrow";
+  const d = new Date(dateStr + "T00:00:00");
+  return d.toLocaleDateString("en-US", {
+    weekday: "long", month: "long", day: "numeric",
+  });
 }
 
 function sortDisplayed(tasks, sortKey, filters, searchQuery) {
@@ -1346,6 +1365,25 @@ module.exports = defineWidget({
 
     const displayed = sortDisplayed(tasks, sortKey, filter, searchQuery);
     displayedRef.current = displayed;
+
+    const isGroupedByDay = filter.some(f => f.type === "due" && f.value === "next-week");
+
+    let dayGroups = null;
+    if (isGroupedByDay) {
+      const groups = {};
+      for (const task of displayed) {
+        const due = task.keyValues.due || "__unscheduled__";
+        if (!groups[due]) groups[due] = [];
+        groups[due].push(task);
+      }
+      const sortedKeys = Object.keys(groups).sort((a, b) => {
+        if (a === "__unscheduled__") return 1;
+        if (b === "__unscheduled__") return -1;
+        return a.localeCompare(b);
+      });
+      dayGroups = sortedKeys.map(date => ({ date, tasks: groups[date] }));
+    }
+
     const hasFilter = filter.length > 0 || searchQuery !== "";
     const allContexts = todoTxtParser.uniqueContexts(tasks);
     const allProjects = todoTxtParser.uniqueProjects(tasks);
@@ -1370,6 +1408,223 @@ module.exports = defineWidget({
         if (completedDates.has(ds)) streak++;
         else break;
       }
+    }
+
+    function renderTask(task, i) {
+      const realIdx = findRealIdx(task);
+      const isEditing = editingIdx === realIdx;
+
+      return (
+        <div
+          class={{ "todotxt-task": true, completed: task.completed, focused: focusedIdx === i }}
+          key={realIdx}
+          onClick={() => setFocusedIdx(i)}
+        >
+          <label class="tn-checkbox">
+            <input
+              type="checkbox"
+              checked={task.completed}
+              onClick={() => {
+                const idx = findRealIdx(task);
+                if (idx === -1) return;
+                const wasCompleted = task.completed;
+                saveTasks((prev) => {
+                  const next = [...prev];
+                  next[idx] = todoTxtParser.toggleComplete(next[idx]);
+                  if (!wasCompleted && next[idx].keyValues.rec) {
+                    const recurring = todoTxtParser.processRecurrence(next[idx]);
+                    if (recurring) {
+                      next.push(recurring);
+                      delete next[idx].keyValues.rec;
+                    }
+                  }
+                  return next;
+                });
+              }}
+            />
+          </label>
+          {editingPrioIdx === realIdx ? (
+            <span class="todotxt-prio-popover" ref={prioPopoverRef}>
+              {["A","B","C","D","E"].map((p) => (
+                <button
+                  class={"todotxt-prio-opt" + (p === task.priority ? " active" : "")}
+                  data-prio={p}
+                  onMouseDown={(e) => { e.preventDefault(); commitPriority(task, p); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitPriority(task, p); } }}
+                >{p}</button>
+              ))}
+              <span style="width:1px;height:16px;background:var(--main-border-color);margin:0 2px"></span>
+              <button
+                class="todotxt-prio-opt-clear"
+                onMouseDown={(e) => { e.preventDefault(); commitPriority(task, null); }}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitPriority(task, null); } }}
+                title="Remove priority"
+              >✕</button>
+            </span>
+          ) : task.priority && !task.completed ? (
+            <span class="todotxt-prio" data-prio={task.priority}
+                  onClick={() => setEditingPrioIdx(realIdx)} role="button" tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === "Enter") setEditingPrioIdx(realIdx); }}>
+              {task.priority}
+            </span>
+          ) : !task.completed ? (
+            <span class="todotxt-kv" onClick={() => setEditingPrioIdx(realIdx)}
+                  role="button" tabIndex={0}
+                  style="cursor:pointer;opacity:0.3;font-size:0.75em"
+                  onKeyDown={(e) => { if (e.key === "Enter") setEditingPrioIdx(realIdx); }}>
+              +prio
+            </span>
+          ) : null}
+
+          {isEditing ? (
+            <input
+              class="todotxt-edit-input"
+              ref={editRef}
+              defaultValue={task.description}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitEdit(task, e.target.value);
+                else if (e.key === "Escape") setEditingIdx(null);
+              }}
+              onBlur={(e) => commitEdit(task, e.target.value)}
+            />
+          ) : (
+            <span
+              class={task.completed ? "todotxt-done" : "todotxt-desc"}
+              onDblClick={() => setEditingIdx(realIdx)}
+            >
+              {task.description}
+            </span>
+          )}
+
+          {task.contexts.map((c) => (
+            <span
+              class="todotxt-ctx"
+              onClick={() => toggleFilter("context", c)}
+            >
+              <i class="bx bx-at" /> {c}
+            </span>
+          ))}
+          {task.projects.map((p) => (
+            <span
+              class="todotxt-proj"
+              onClick={() => toggleFilter("project", p)}
+            >
+              <i class="bx bx-briefcase-alt-2" /> {p}
+            </span>
+          ))}
+          {editingDueIdx === realIdx ? (
+            <span style="display:inline-flex;align-items:center;gap:3px">
+              <input
+                class="todotxt-edit-input"
+                type="date"
+                ref={editDueRef}
+                defaultValue={task.keyValues.due || ""}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  commitDue(task, val || null);
+                }}
+                onBlur={() => setEditingDueIdx(null)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setEditingDueIdx(null);
+                  }
+                }}
+                style="width:135px"
+              />
+              <span
+                class="bx bx-calendar tn-low-profile"
+                onClick={() => editDueRef.current?.showPicker()}
+                aria-label="Pick date"
+                title="Pick date"
+              />
+            </span>
+          ) : task.keyValues.due ? (
+            <span
+              class={"todotxt-kv due" + (task.keyValues.due < dateOffset(0) ? " overdue" : task.keyValues.due === dateOffset(0) ? " today" : task.keyValues.due === dateOffset(1) ? " tomorrow" : " future")}
+              onClick={() => setEditingDueIdx(realIdx)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") setEditingDueIdx(realIdx);
+              }}
+            >
+              due:{task.keyValues.due}
+            </span>
+          ) : (
+            <span
+              class="todotxt-kv"
+              onClick={() => setEditingDueIdx(realIdx)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") setEditingDueIdx(realIdx);
+              }}
+              style="cursor:pointer;opacity:0.3;font-size:0.75em"
+            >
+              +due
+            </span>
+          )}
+          {Object.entries(task.keyValues)
+            .filter(([k]) => k !== "pri" && k !== "due")
+            .map(([k, v]) => (
+              <span class="todotxt-kv">
+                {k}:{v}
+              </span>
+            ))}
+          {task.refs.map((noteId) => {
+            const title = noteTitles[noteId];
+            return (
+              <span
+                class="todotxt-kv todotxt-ref"
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === "Enter") openRefNote(noteId); }}
+                title={title ? `${title} (${noteId})` : noteId}
+              >
+                <i class="bx bx-link" /><span onClick={() => openRefNote(noteId)}>{title ? (title.length > 30 ? title.slice(0, 27) + "…" : title) : noteId}</span>
+                <span class="todotxt-ref-remove" onClick={(e) => { e.stopPropagation(); removeRef(task, noteId); }}>✕</span>
+              </span>
+            );
+          })}
+          {!task.completed && (
+            <span
+              class="todotxt-kv"
+              onClick={() => addRefClick(task)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => { if (e.key === "Enter") addRefClick(task); }}
+              style="cursor:pointer;opacity:0.3;font-size:0.75em"
+            >
+              +ref
+            </span>
+          )}
+          {task.creationDate && (
+            <span class="todotxt-date">{task.creationDate}</span>
+          )}
+          {task.completed && (
+            <button
+              class="bx bx-archive-in tn-low-profile todotxt-archive-btn"
+              aria-label="Archive task"
+              title="Archive"
+              onClick={() => {
+                const idx = findRealIdx(task);
+                if (idx === -1) return;
+                archiveTask(idx);
+              }}
+            />
+          )}
+          <button
+            class="bx bx-x tn-low-profile todotxt-del"
+            aria-label="Delete task"
+            title="Delete"
+            onClick={() => {
+              const idx = findRealIdx(task);
+              if (idx === -1) return;
+              saveTasks((prev) => todoTxtParser.removeTask(prev, idx));
+            }}
+          />
+        </div>
+      );
     }
 
     return (
@@ -1628,222 +1883,16 @@ module.exports = defineWidget({
                 {hasFilter ? "No matching tasks." : "No tasks yet."}
               </p>
             )}
-            {displayed.map((task, i) => {
-              const realIdx = findRealIdx(task);
-              const isEditing = editingIdx === realIdx;
-
-              return (
-                <div
-                  class={{ "todotxt-task": true, completed: task.completed, focused: focusedIdx === i }}
-                  key={realIdx}
-                  onClick={() => setFocusedIdx(i)}
-                >
-                  <label class="tn-checkbox">
-                    <input
-                      type="checkbox"
-                      checked={task.completed}
-                      onClick={() => {
-                        const idx = findRealIdx(task);
-                        if (idx === -1) return;
-                        const wasCompleted = task.completed;
-                        saveTasks((prev) => {
-                          const next = [...prev];
-                          next[idx] = todoTxtParser.toggleComplete(next[idx]);
-                          if (!wasCompleted && next[idx].keyValues.rec) {
-                            const recurring = todoTxtParser.processRecurrence(next[idx]);
-                            if (recurring) {
-                              next.push(recurring);
-                              delete next[idx].keyValues.rec;
-                            }
-                          }
-                          return next;
-                        });
-                      }}
-                    />
-                  </label>
-                  {editingPrioIdx === realIdx ? (
-                    <span class="todotxt-prio-popover" ref={prioPopoverRef}>
-                      {["A","B","C","D","E"].map((p) => (
-                        <button
-                          class={"todotxt-prio-opt" + (p === task.priority ? " active" : "")}
-                          data-prio={p}
-                          onMouseDown={(e) => { e.preventDefault(); commitPriority(task, p); }}
-                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitPriority(task, p); } }}
-                        >{p}</button>
-                      ))}
-                      <span style="width:1px;height:16px;background:var(--main-border-color);margin:0 2px"></span>
-                      <button
-                        class="todotxt-prio-opt-clear"
-                        onMouseDown={(e) => { e.preventDefault(); commitPriority(task, null); }}
-                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitPriority(task, null); } }}
-                        title="Remove priority"
-                      >✕</button>
-                    </span>
-                  ) : task.priority && !task.completed ? (
-                    <span class="todotxt-prio" data-prio={task.priority}
-                          onClick={() => setEditingPrioIdx(realIdx)} role="button" tabIndex={0}
-                          onKeyDown={(e) => { if (e.key === "Enter") setEditingPrioIdx(realIdx); }}>
-                      {task.priority}
-                    </span>
-                  ) : !task.completed ? (
-                    <span class="todotxt-kv" onClick={() => setEditingPrioIdx(realIdx)}
-                          role="button" tabIndex={0}
-                          style="cursor:pointer;opacity:0.3;font-size:0.75em"
-                          onKeyDown={(e) => { if (e.key === "Enter") setEditingPrioIdx(realIdx); }}>
-                      +prio
-                    </span>
-                  ) : null}
-
-                  {isEditing ? (
-                    <input
-                      class="todotxt-edit-input"
-                      ref={editRef}
-                      defaultValue={task.description}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") commitEdit(task, e.target.value);
-                        else if (e.key === "Escape") setEditingIdx(null);
-                      }}
-                      onBlur={(e) => commitEdit(task, e.target.value)}
-                    />
-                  ) : (
-                    <span
-                      class={task.completed ? "todotxt-done" : "todotxt-desc"}
-                      onDblClick={() => setEditingIdx(realIdx)}
-                    >
-                      {task.description}
-                    </span>
-                  )}
-
-                  {task.contexts.map((c) => (
-                    <span
-                      class="todotxt-ctx"
-                      onClick={() => toggleFilter("context", c)}
-                    >
-                      <i class="bx bx-at" /> {c}
-                    </span>
-                  ))}
-                  {task.projects.map((p) => (
-                    <span
-                      class="todotxt-proj"
-                      onClick={() => toggleFilter("project", p)}
-                    >
-                      <i class="bx bx-briefcase-alt-2" /> {p}
-                    </span>
-                  ))}
-                  {editingDueIdx === realIdx ? (
-                    <span style="display:inline-flex;align-items:center;gap:3px">
-                      <input
-                        class="todotxt-edit-input"
-                        type="date"
-                        ref={editDueRef}
-                        defaultValue={task.keyValues.due || ""}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          commitDue(task, val || null);
-                        }}
-                        onBlur={() => setEditingDueIdx(null)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") {
-                            setEditingDueIdx(null);
-                          }
-                        }}
-                        style="width:135px"
-                      />
-                      <span
-                        class="bx bx-calendar tn-low-profile"
-                        onClick={() => editDueRef.current?.showPicker()}
-                        aria-label="Pick date"
-                        title="Pick date"
-                      />
-                    </span>
-                  ) : task.keyValues.due ? (
-                    <span
-                      class={"todotxt-kv due" + (task.keyValues.due < dateOffset(0) ? " overdue" : task.keyValues.due === dateOffset(0) ? " today" : task.keyValues.due === dateOffset(1) ? " tomorrow" : " future")}
-                      onClick={() => setEditingDueIdx(realIdx)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") setEditingDueIdx(realIdx);
-                      }}
-                    >
-                      due:{task.keyValues.due}
-                    </span>
-                  ) : (
-                    <span
-                      class="todotxt-kv"
-                      onClick={() => setEditingDueIdx(realIdx)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") setEditingDueIdx(realIdx);
-                      }}
-                      style="cursor:pointer;opacity:0.3;font-size:0.75em"
-                    >
-                      +due
-                    </span>
-                  )}
-                  {Object.entries(task.keyValues)
-                    .filter(([k]) => k !== "pri" && k !== "due")
-                    .map(([k, v]) => (
-                      <span class={{ "todotxt-kv": true, [k]: true }}>
-                        {k}:{v}
-                      </span>
-                    ))}
-                  {task.refs.map((noteId) => {
-                    const title = noteTitles[noteId];
-                    return (
-                      <span
-                        class="todotxt-kv todotxt-ref"
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => { if (e.key === "Enter") openRefNote(noteId); }}
-                        title={title ? `${title} (${noteId})` : noteId}
-                      >
-                        <i class="bx bx-link" /><span onClick={() => openRefNote(noteId)}>{title ? (title.length > 30 ? title.slice(0, 27) + "…" : title) : noteId}</span>
-                        <span class="todotxt-ref-remove" onClick={(e) => { e.stopPropagation(); removeRef(task, noteId); }}>✕</span>
-                      </span>
-                    );
-                  })}
-                  {!task.completed && (
-                    <span
-                      class="todotxt-kv"
-                      onClick={() => addRefClick(task)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => { if (e.key === "Enter") addRefClick(task); }}
-                      style="cursor:pointer;opacity:0.3;font-size:0.75em"
-                    >
-                      +ref
-                    </span>
-                  )}
-                  {task.creationDate && (
-                    <span class="todotxt-date">{task.creationDate}</span>
-                  )}
-                  {task.completed && (
-                    <button
-                      class="bx bx-archive-in tn-low-profile todotxt-archive-btn"
-                      aria-label="Archive task"
-                      title="Archive"
-                      onClick={() => {
-                        const idx = findRealIdx(task);
-                        if (idx === -1) return;
-                        archiveTask(idx);
-                      }}
-                    />
-                  )}
-                  <button
-                    class="bx bx-x tn-low-profile todotxt-del"
-                    aria-label="Delete task"
-                    title="Delete"
-                    onClick={() => {
-                      const idx = findRealIdx(task);
-                      if (idx === -1) return;
-                      saveTasks((prev) => todoTxtParser.removeTask(prev, idx));
-                    }}
-                  />
-                </div>
-              );
-            })}
+            {isGroupedByDay && dayGroups ? (
+              dayGroups.map(group => (
+                <>
+                  <div class="todotxt-day-header">{formatDayHeader(group.date)}</div>
+                  {group.tasks.map(task => renderTask(task, displayed.indexOf(task)))}
+                </>
+              ))
+            ) : (
+              displayed.map((task, i) => renderTask(task, i))
+            )}
           </div>
 
           <div class="todotxt-footer">
