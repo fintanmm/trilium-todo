@@ -1384,6 +1384,25 @@ module.exports = defineWidget({
       dayGroups = sortedKeys.map(date => ({ date, tasks: groups[date] }));
     }
 
+    const isGroupedByPriority = filter.some(
+      f => f.type === "due" && (f.value === "today" || f.value === "tomorrow" || f.value === "overdue")
+    );
+
+    let priorityGroups = null;
+    if (isGroupedByPriority) {
+      const groups = { A: [], B: [], C: [], D: [], E: [], __none__: [] };
+      for (const task of displayed) {
+        const key = task.priority || "__none__";
+        groups[key].push(task);
+      }
+      priorityGroups = ["A", "B", "C", "D", "E", "__none__"]
+        .filter(k => groups[k].length > 0)
+        .map(key => ({
+          label: key === "__none__" ? "No Priority" : `Priority ${key}`,
+          tasks: groups[key],
+        }));
+    }
+
     const hasFilter = filter.length > 0 || searchQuery !== "";
     const allContexts = todoTxtParser.uniqueContexts(tasks);
     const allProjects = todoTxtParser.uniqueProjects(tasks);
@@ -1887,6 +1906,13 @@ module.exports = defineWidget({
               dayGroups.map(group => (
                 <>
                   <div class="todotxt-day-header">{formatDayHeader(group.date)}</div>
+                  {group.tasks.map(task => renderTask(task, displayed.indexOf(task)))}
+                </>
+              ))
+            ) : isGroupedByPriority && priorityGroups ? (
+              priorityGroups.map(group => (
+                <>
+                  <div class="todotxt-day-header">{group.label}</div>
                   {group.tasks.map(task => renderTask(task, displayed.indexOf(task)))}
                 </>
               ))
